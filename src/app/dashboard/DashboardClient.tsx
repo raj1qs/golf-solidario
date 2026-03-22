@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity, Heart, Trophy, LogOut, CheckCircle2, Plus, UploadCloud,
@@ -59,6 +60,7 @@ export default function DashboardClient({
   const [dateInput, setDateInput] = useState("");
   
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   const { toast } = useToast();
 
   const resetForm = () => {
@@ -92,6 +94,7 @@ export default function DashboardClient({
       resetForm();
       setScoreSuccess(true);
       toast("success", editingScoreId ? "Entry Updated" : "Entry Secured", "Your round has been cataloged in the society vault.");
+      router.refresh();
       setTimeout(() => setScoreSuccess(false), 3000);
     }
     setIsLoading(false);
@@ -108,6 +111,7 @@ export default function DashboardClient({
     } else {
       resetForm();
       toast("success", "Record Cleared", "The round has been expunged from your history.");
+      router.refresh();
     }
     setIsLoading(false);
   }
@@ -143,7 +147,19 @@ export default function DashboardClient({
     setIsLoading(false);
   }
 
-  const scores = initialScores || [];
+  const scores = useMemo(() => {
+    const list = initialScores || [];
+    return [...list]
+      .sort((a, b) => {
+        const da = new Date(String(a.date_played)).getTime();
+        const db = new Date(String(b.date_played)).getTime();
+        if (db !== da) return db - da;
+        const ca = a.created_at ? new Date(String(a.created_at)).getTime() : 0;
+        const cb = b.created_at ? new Date(String(b.created_at)).getTime() : 0;
+        return cb - ca;
+      })
+      .slice(0, 5);
+  }, [initialScores]);
   const wins = initialWins || [];
   const userInitial = user?.email?.charAt(0)?.toUpperCase() || "G";
 

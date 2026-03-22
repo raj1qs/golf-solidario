@@ -13,10 +13,10 @@ if (!profile) {
   return { error: "User profile not found." };
 }
 
-  const score = parseInt(formData.get("score") as string);
+  const score = parseInt(formData.get("score") as string, 10);
   const date_played = formData.get("date") as string;
-  
-  if (!score || !date_played || score < 1 || score > 45) {
+
+  if (!date_played || !Number.isFinite(score) || score < 1 || score > 45) {
     return { error: "Invalid Score. Must be Stableford format (1 - 45)." };
   }
 
@@ -27,7 +27,7 @@ if (!profile) {
     date_played
   });
 
-  if (insertError) return { error: "Database rejected the score input. Try again." };
+  if (insertError) return { error: insertError.message || "Could not save this round. Try again." };
 
   // 2. Constraint Logic: Enforce the rolling 5-score limit per the PRD
   const { data: allScores } = await supabase
@@ -38,9 +38,13 @@ if (!profile) {
     .order('created_at', { ascending: false });
 
   if (allScores && allScores.length > 5) {
-    // Automatically drop the oldest score records exceeding 5
-    const idsToDelete = allScores.slice(5).map(s => s.id);
-    await supabase.from('scores').delete().in('id', idsToDelete);
+    const idsToDelete = allScores.slice(5).map((s) => s.id);
+    const { error: deleteError } = await supabase.from("scores").delete().in("id", idsToDelete);
+    if (deleteError) {
+      console.error("scores: trim after insert failed", deleteError);
+      revalidatePath("/dashboard");
+      return { error: deleteError.message || "Could not trim vault history." };
+    }
   }
 
   revalidatePath('/dashboard');
@@ -57,10 +61,10 @@ if (!profile) {
   return { error: "User profile not found." };
 }
 
-  const score = parseInt(formData.get("score") as string);
+  const score = parseInt(formData.get("score") as string, 10);
   const date_played = formData.get("date") as string;
-  
-  if (!score || !date_played || score < 1 || score > 45) {
+
+  if (!date_played || !Number.isFinite(score) || score < 1 || score > 45) {
     return { error: "Invalid Score. Must be Stableford format (1 - 45)." };
   }
 

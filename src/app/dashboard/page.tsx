@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import DashboardClient from "./DashboardClient";
 import { stripe } from "@/utils/stripe";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   
@@ -10,7 +13,13 @@ export default async function DashboardPage() {
   if (!user) redirect("/auth");
 
   const { data: profile } = await supabase.from("users").select("*, charities(*)").eq("id", user.id).single();
-  const { data: scores } = await supabase.from("scores").select("*").eq("user_id", user.id).order('date_played', { ascending: false });
+  const { data: scores } = await supabase
+    .from("scores")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("date_played", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(5);
   
   // Fetch all wins (pending + approved + paid)
   const { data: allWins } = await supabase
